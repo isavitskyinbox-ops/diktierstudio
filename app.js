@@ -27,11 +27,22 @@ const STYLE_PROMPTS = {
 const LS_KEYS = {
   openai: "ds_key_openai",
   anthropic: "ds_key_anthropic",
+  gemini: "ds_key_gemini",
   lang: "ds_lang",
   style: "ds_style",
   stt: "ds_model_stt",
   llm: "ds_model_llm",
+  geminiModel: "ds_model_gemini",
+  provStt: "ds_prov_stt",
+  provLlm: "ds_prov_llm",
   dict: "ds_dictionary"
+};
+
+const GEMINI_MAX_AUDIO_BYTES = 14 * 1024 * 1024; // ~10 Min. Diktat, Grenze des Direktversands
+
+const LANG_NAMES = {
+  de: "Deutsch", en: "Englisch", fr: "Franzoesisch", es: "Spanisch",
+  it: "Italienisch", nl: "Niederlaendisch", pl: "Polnisch", tr: "Tuerkisch", ru: "Russisch"
 };
 
 /* ---------------- Kleine Helfer ---------------- */
@@ -129,9 +140,72 @@ const deleteTranscript = (id) => idb("transcripts", "readwrite", (s) => s.delete
 const saveFolder       = (f)  => idb("folders", "readwrite", (s) => s.put(f));
 const deleteFolder     = (id) => idb("folders", "readwrite", (s) => s.delete(id));
 
-/* ---------------- API: OpenAI-Transkription ---------------- */
+/* ---------------- API: Transkription (OpenAI oder Gemini) ---------------- */
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1]);
+    r.onerror = () => reject(new Error("Audiodaten konnten nicht gelesen werden."));
+    r.readAsDataURL(blob);
+  });
+}
 
 async function transcribeAudio(blob, mimeType) {
+  const provider = getSetting(LS_KEYS.provStt, "openai");
+  if (provider === "gemini") return transcribeGemini(blob, mimeType);
+  return transcribeOpenAI(blob, mimeType);
+}
+
+async function transcribeGemini(blob, mimeType) {
+  const key = localStorage.getItem(LS_KEYS.gemini);
+  if (!key) throw new Error("Kein Gemini-Key hinterlegt. Bitte in den Einstellungen eintragen.");
+  if (blob.size > GEMINI_MAX_AUDIO_BYTES) {
+    throw new Error("Aufnahme zu gross fuer den Gemini-Direktversand (Grenze ca. 10 Minuten). Bitte kuerzer diktieren oder die Transkription in den Einstellungen auf OpenAI umstellen.");
+  }
+
+  const model = getSetting(LS_KEYS.geminiModel, "gemini-2.5-flash");
+  const lang = getSetting(LS_KEYS.lang, "de");
+  const dict = getDictionary();
+
+  const instruction =
+    "Transkribiere die beigefuegte Audioaufnahme wortgetreu und vollstaendig. " +
+    "Sprache der Aufnahme: " + (LANG_NAMES[lang] || lang) + ". " +
+    "Setze korrekte Interpunktion und Gross-/Kleinschreibung." +
+    (dict.length ? " Beachte diese korrekten Schreibweisen von Fachbegriffen und Namen: " + dict.join(", ") + "." : "") +
+    " Gib AUSSCHLIESSLICH den transkribierten Text aus, ohne Kommentare, ohne Einleitung, ohne Anfuehrungszeichen.";
+
+  const b64 = await blobToBase64(blob);
+
+  const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({
+      contents: [{
+        parts: [
+          { inline_data: { mime_type: mimeType.split(";")[0], data: b64 } },
+          { text: instruction }
+        ]
+      }]
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    const msg = err?.error?.message || ("HTTP " + res.status);
+    throw new Error("Transkription fehlgeschlagen (Gemini): " + msg);
+  }
+
+  const data = await res.json();
+  const text = ((data.candidates?.[0]?.content?.parts) || [])
+    .map((p) => p.text || "")
+    .join("")
+    .trim();
+  if (!text) throw new Error("Die Gemini-Transkription kam leer zurueck. War das Mikrofon aktiv?");
+  return text;
+}
+
+async function transcribeOpenAI(blob, mimeType) {
   const key = localStorage.getItem(LS_KEYS.openai);
   if (!key) throw new Error("Kein OpenAI-Key hinterlegt. Bitte in den Einstellungen eintragen.");
 
@@ -166,7 +240,44 @@ async function transcribeAudio(blob, mimeType) {
   return text;
 }
 
-/* ---------------- API: Claude (Aufbereitung / Zusammenfassung) ---------------- */
+/* ---------------- API: Aufbereitung / Zusammenfassung (Claude oder Gemini) ---------------- */
+
+async function llmCall(systemPrompt, userText, maxTokens = 4000) {
+  const provider = getSetting(LS_KEYS.provLlm, "claude");
+  if (provider === "gemini") return geminiTextCall(systemPrompt, userText, maxTokens);
+  return claudeCall(systemPrompt, userText, maxTokens);
+}
+
+async function geminiTextCall(systemPrompt, userText, maxTokens = 4000) {
+  const key = localStorage.getItem(LS_KEYS.gemini);
+  if (!key) throw new Error("Kein Gemini-Key hinterlegt. Bitte in den Einstellungen eintragen.");
+
+  const model = getSetting(LS_KEYS.geminiModel, "gemini-2.5-flash");
+
+  const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: systemPrompt }] },
+      contents: [{ parts: [{ text: userText }] }],
+      generationConfig: { maxOutputTokens: maxTokens }
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    const msg = err?.error?.message || ("HTTP " + res.status);
+    throw new Error("KI-Aufbereitung fehlgeschlagen (Gemini): " + msg);
+  }
+
+  const data = await res.json();
+  const text = ((data.candidates?.[0]?.content?.parts) || [])
+    .map((p) => p.text || "")
+    .join("\n")
+    .trim();
+  if (!text) throw new Error("Die Gemini-Antwort kam leer zurueck.");
+  return text;
+}
 
 async function claudeCall(systemPrompt, userText, maxTokens = 4000) {
   const key = localStorage.getItem(LS_KEYS.anthropic);
@@ -222,7 +333,7 @@ async function cleanupTranscript(rawText, styleId) {
   if (styleId === "raw") {
     const sys = "Du erstellst nur einen sehr kurzen Titel (maximal 6 Woerter, gleiche Sprache wie der Text) fuer das folgende Diktat. Antworte AUSSCHLIESSLICH mit JSON im Format {\"titel\":\"...\"} ohne weitere Zeichen.";
     try {
-      const out = parseJsonLoose(await claudeCall(sys, rawText.slice(0, 4000), 200));
+      const out = parseJsonLoose(await llmCall(sys, rawText.slice(0, 4000), 200));
       return { cleanText: rawText, title: out.titel || "Diktat" };
     } catch {
       return { cleanText: rawText, title: "Diktat" };
@@ -235,7 +346,7 @@ async function cleanupTranscript(rawText, styleId) {
     " Erstelle zusaetzlich einen sehr kurzen Titel (maximal 6 Woerter, gleiche Sprache)." +
     " Antworte AUSSCHLIESSLICH mit JSON im Format {\"titel\":\"...\",\"text\":\"...\"} ohne weitere Zeichen davor oder danach.";
 
-  const raw = await claudeCall(sys, rawText, 6000);
+  const raw = await llmCall(sys, rawText, 6000);
   try {
     const out = parseJsonLoose(raw);
     if (!out.text) throw new Error("leer");
@@ -250,7 +361,7 @@ async function summarizeText(text, mode) {
   const sys = mode === "long"
     ? "Fasse den folgenden Text ausfuehrlich und strukturiert zusammen: zuerst 2-3 Saetze Kernaussage, danach die wichtigsten Punkte als kurze Liste mit Spiegelstrichen. Gleiche Sprache wie der Text. Keine Einleitung, keine Meta-Kommentare."
     : "Fasse den folgenden Text in 3 bis 5 praegnanten Saetzen zusammen. Gleiche Sprache wie der Text. Keine Einleitung, keine Meta-Kommentare.";
-  return await claudeCall(sys, text, 2000);
+  return await llmCall(sys, text, 2000);
 }
 
 /* ---------------- Aufnahme ---------------- */
@@ -276,8 +387,14 @@ async function startRecording() {
     toast("Dieses Geraet/Browser unterstuetzt keine Mikrofonaufnahme.", true);
     return;
   }
-  if (!localStorage.getItem(LS_KEYS.openai) || !localStorage.getItem(LS_KEYS.anthropic)) {
-    toast("Bitte zuerst beide API-Keys in den Einstellungen hinterlegen.", true);
+  const provStt = getSetting(LS_KEYS.provStt, "openai");
+  const provLlm = getSetting(LS_KEYS.provLlm, "claude");
+  const missing = [];
+  if (provStt === "openai" && !localStorage.getItem(LS_KEYS.openai)) missing.push("OpenAI");
+  if (provLlm === "claude" && !localStorage.getItem(LS_KEYS.anthropic)) missing.push("Anthropic");
+  if ((provStt === "gemini" || provLlm === "gemini") && !localStorage.getItem(LS_KEYS.gemini)) missing.push("Gemini");
+  if (missing.length) {
+    toast("Bitte zuerst folgende API-Keys in den Einstellungen hinterlegen: " + missing.join(", ") + ".", true);
     switchView("settings");
     return;
   }
@@ -913,14 +1030,19 @@ function renderDictionary() {
 function initSettings() {
   $("key-openai").value = localStorage.getItem(LS_KEYS.openai) || "";
   $("key-anthropic").value = localStorage.getItem(LS_KEYS.anthropic) || "";
+  $("key-gemini").value = localStorage.getItem(LS_KEYS.gemini) || "";
   $("set-lang").value = getSetting(LS_KEYS.lang, "de");
   $("set-style").value = getSetting(LS_KEYS.style, "clean");
   $("set-stt").value = getSetting(LS_KEYS.stt, "gpt-4o-transcribe");
   $("set-llm").value = getSetting(LS_KEYS.llm, "claude-haiku-4-5");
+  $("set-prov-stt").value = getSetting(LS_KEYS.provStt, "openai");
+  $("set-prov-llm").value = getSetting(LS_KEYS.provLlm, "claude");
+  $("set-gemini-model").value = getSetting(LS_KEYS.geminiModel, "gemini-2.5-flash");
 
   $("btn-save-keys").onclick = () => {
     localStorage.setItem(LS_KEYS.openai, $("key-openai").value.trim());
     localStorage.setItem(LS_KEYS.anthropic, $("key-anthropic").value.trim());
+    localStorage.setItem(LS_KEYS.gemini, $("key-gemini").value.trim());
     toast("API-Keys gespeichert (nur auf diesem Geraet).");
   };
 
@@ -940,6 +1062,9 @@ function initSettings() {
   };
   $("set-stt").onchange = (e) => localStorage.setItem(LS_KEYS.stt, e.target.value);
   $("set-llm").onchange = (e) => localStorage.setItem(LS_KEYS.llm, e.target.value);
+  $("set-prov-stt").onchange = (e) => localStorage.setItem(LS_KEYS.provStt, e.target.value);
+  $("set-prov-llm").onchange = (e) => localStorage.setItem(LS_KEYS.provLlm, e.target.value);
+  $("set-gemini-model").onchange = (e) => localStorage.setItem(LS_KEYS.geminiModel, e.target.value);
 
   $("dict-add-btn").onclick = addDictTerm;
   $("dict-input").addEventListener("keydown", (e) => { if (e.key === "Enter") addDictTerm(); });

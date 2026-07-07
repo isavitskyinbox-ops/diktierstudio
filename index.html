@@ -190,8 +190,40 @@
           </div>
         </div>
         <div class="set-row">
+          <label>Gemini-Key (optional)<span class="sub">Kostenfreie Alternative fuer Transkription und Aufbereitung. Achtung: Im Free Tier darf Google die Eingaben zur Produktverbesserung nutzen &ndash; nicht fuer vertrauliche oder geschaeftliche Diktate verwenden.</span></label>
+          <div class="key-wrap">
+            <input type="password" id="key-gemini" placeholder="AIza…" autocomplete="off">
+            <button class="btn small" data-togglekey="key-gemini">Zeigen</button>
+          </div>
+        </div>
+        <div class="set-row">
           <label>Keys speichern<span class="sub">Werden nur lokal auf diesem Geraet gespeichert</span></label>
           <button class="btn primary small" id="btn-save-keys">Speichern</button>
+        </div>
+      </div>
+
+      <div class="set-group">
+        <h3>Anbieter-Auswahl</h3>
+        <div class="set-row">
+          <label>Transkription<span class="sub">Gemini: kostenfrei, aber max. ca. 10 Minuten pro Diktat</span></label>
+          <select id="set-prov-stt">
+            <option value="openai">OpenAI (Standard, bezahlt)</option>
+            <option value="gemini">Gemini (kostenfrei)</option>
+          </select>
+        </div>
+        <div class="set-row">
+          <label>Aufbereitung &amp; Zusammenfassung</label>
+          <select id="set-prov-llm">
+            <option value="claude">Claude (Standard, bezahlt)</option>
+            <option value="gemini">Gemini (kostenfrei)</option>
+          </select>
+        </div>
+        <div class="set-row">
+          <label>Gemini-Modell</label>
+          <select id="set-gemini-model">
+            <option value="gemini-2.5-flash">Gemini 2.5 Flash (Standard)</option>
+            <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (hoehere Tageslimits)</option>
+          </select>
         </div>
       </div>
 
@@ -265,7 +297,7 @@
       <div class="set-group">
         <h3>Info</h3>
         <div class="set-row">
-          <label>Diktierstudio<span class="sub" id="app-version">Version 1.0 · Alle Daten bleiben auf diesem Geraet. Nur Audio (OpenAI) und Text (Anthropic) werden zur Verarbeitung an die jeweilige API gesendet.</span></label>
+          <label>Diktierstudio<span class="sub" id="app-version">Version 1.1 · Alle Daten bleiben auf diesem Geraet. Nur Audio und Text werden zur Verarbeitung an den jeweils gewaehlten Anbieter (OpenAI, Anthropic oder Google Gemini) gesendet.</span></label>
         </div>
       </div>
     </section>
