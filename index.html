@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Diktierstudio</title>
+  <meta name="description" content="Diktieren, transkribieren, aufbereiten und organisieren – lokal auf deinem Geraet.">
+  <meta name="theme-color" content="#0b0d12">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icons/favicon.png">
+  <link rel="apple-touch-icon" href="./icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Diktierstudio">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="gradStroke" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4f7cff"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<div id="app">
+
+  <nav class="tabbar" aria-label="Hauptnavigation">
+    <div class="brand"><span class="dot"></span>Diktierstudio</div>
+    <button data-view="dictate" class="active" aria-label="Diktat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+      <span>Diktat</span>
+    </button>
+    <button data-view="library" aria-label="Bibliothek">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      <span>Bibliothek</span>
+    </button>
+    <button data-view="stats" aria-label="Statistik">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="20" x2="5" y2="12"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="19" y1="20" x2="19" y2="9"/></svg>
+      <span>Statistik</span>
+    </button>
+    <button data-view="settings" aria-label="Einstellungen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.09a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg>
+      <span>Einstellungen</span>
+    </button>
+  </nav>
+
+  <main>
+
+    <!-- ================= DIKTAT ================= -->
+    <section id="view-dictate" class="view active">
+      <div class="view-header">
+        <h1>Diktat</h1>
+        <p>Sprich frei – der Text wird transkribiert und aufbereitet.</p>
+      </div>
+
+      <div id="dictate-idle">
+        <div class="dictate-wrap">
+          <div class="style-chips" id="style-chips" role="radiogroup" aria-label="Aufbereitungsstil"></div>
+          <div class="orb-zone">
+            <button id="orb" class="orb" aria-label="Aufnahme starten oder stoppen">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+            </button>
+            <div class="timer" id="timer">00:00</div>
+          </div>
+          <canvas id="waveform" width="1040" height="144" aria-hidden="true"></canvas>
+          <p class="rec-hint" id="rec-hint">Tippe auf den Kreis zum Starten. Am PC startet und stoppt auch die Leertaste.</p>
+          <div class="rec-actions" id="rec-actions" hidden>
+            <button class="btn danger" id="btn-cancel-rec">Verwerfen</button>
+            <button class="btn primary" id="btn-stop-rec">Fertig</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="dictate-processing" hidden>
+        <div class="processing">
+          <div class="spinner"></div>
+          <p id="processing-label">Transkription laeuft …</p>
+        </div>
+      </div>
+
+      <div id="dictate-result" hidden>
+        <div class="result-card">
+          <h2 id="res-title">Diktat</h2>
+          <div class="result-meta" id="res-meta"></div>
+          <div class="seg" role="tablist">
+            <button id="seg-clean" class="active" role="tab">Aufbereitet</button>
+            <button id="seg-raw" role="tab">Rohtranskript</button>
+          </div>
+          <div class="result-text" id="res-text"></div>
+          <div class="result-actions">
+            <button class="btn primary" id="btn-copy">Kopieren</button>
+            <button class="btn" id="btn-share">Teilen</button>
+            <button class="btn" id="btn-summarize-new">Zusammenfassen</button>
+            <button class="btn" id="btn-move-new">In Ordner</button>
+            <button class="btn" id="btn-new-dictate">Neues Diktat</button>
+            <button class="btn danger" id="btn-delete-new">Loeschen</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= BIBLIOTHEK ================= -->
+    <section id="view-library" class="view">
+      <div id="library-list-wrap">
+        <div class="view-header">
+          <h1>Bibliothek</h1>
+          <p>Alle Diktate, organisiert in Ordnern.</p>
+        </div>
+        <div class="searchbar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+          <input type="search" id="search" placeholder="Transkripte durchsuchen …" aria-label="Transkripte durchsuchen">
+        </div>
+        <div class="folder-row" id="folder-row"></div>
+        <div class="t-list" id="t-list"></div>
+      </div>
+
+      <div id="library-detail" hidden>
+        <div class="detail-top">
+          <button class="icon-btn" id="btn-back" aria-label="Zurueck">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <button class="icon-btn" id="btn-rename" aria-label="Titel aendern" title="Titel aendern">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+          </button>
+        </div>
+        <div class="result-card">
+          <h2 id="det-title"></h2>
+          <div class="result-meta" id="det-meta"></div>
+          <div class="seg" role="tablist">
+            <button id="det-seg-clean" class="active" role="tab">Aufbereitet</button>
+            <button id="det-seg-raw" role="tab">Rohtranskript</button>
+          </div>
+          <div class="result-text" id="det-text"></div>
+          <div class="summary-box" id="det-summary-box" hidden>
+            <h4 id="det-summary-label">Zusammenfassung</h4>
+            <div class="result-text" id="det-summary"></div>
+          </div>
+          <div class="result-actions">
+            <button class="btn primary" id="det-copy">Kopieren</button>
+            <button class="btn" id="det-share">Teilen</button>
+            <button class="btn" id="det-summarize">Zusammenfassen</button>
+            <button class="btn" id="det-move">In Ordner</button>
+            <button class="btn" id="det-export">Als Text exportieren</button>
+            <button class="btn danger" id="det-delete">Loeschen</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= STATISTIK ================= -->
+    <section id="view-stats" class="view">
+      <div class="view-header">
+        <h1>Statistik</h1>
+        <p>Dein Diktier-Fortschritt auf diesem Geraet.</p>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-card"><div class="num" id="st-words">0</div><div class="lbl">Woerter diktiert</div></div>
+        <div class="stat-card"><div class="num" id="st-count">0</div><div class="lbl">Diktate</div></div>
+        <div class="stat-card"><div class="num" id="st-wpm">–</div><div class="lbl">&Oslash; Woerter/Minute</div></div>
+        <div class="stat-card"><div class="num" id="st-streak">0</div><div class="lbl">Tage-Serie</div></div>
+      </div>
+      <p class="stat-note" id="st-note"></p>
+    </section>
+
+    <!-- ================= EINSTELLUNGEN ================= -->
+    <section id="view-settings" class="view">
+      <div class="view-header">
+        <h1>Einstellungen</h1>
+        <p>API-Zugaenge, Standardwerte, Woerterbuch und Datensicherung.</p>
+      </div>
+
+      <div class="set-group">
+        <h3>API-Zugaenge</h3>
+        <div class="set-row">
+          <label>OpenAI-Key<span class="sub">Fuer die Transkription (Speech-to-Text)</span></label>
+          <div class="key-wrap">
+            <input type="password" id="key-openai" placeholder="sk-…" autocomplete="off">
+            <button class="btn small" data-togglekey="key-openai">Zeigen</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <label>Anthropic-Key<span class="sub">Fuer Aufbereitung und Zusammenfassung (Claude)</span></label>
+          <div class="key-wrap">
+            <input type="password" id="key-anthropic" placeholder="sk-ant-…" autocomplete="off">
+            <button class="btn small" data-togglekey="key-anthropic">Zeigen</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <label>Keys speichern<span class="sub">Werden nur lokal auf diesem Geraet gespeichert</span></label>
+          <button class="btn primary small" id="btn-save-keys">Speichern</button>
+        </div>
+      </div>
+
+      <div class="set-group">
+        <h3>Diktat-Standardwerte</h3>
+        <div class="set-row">
+          <label>Sprache</label>
+          <select id="set-lang">
+            <option value="de">Deutsch</option>
+            <option value="en">Englisch</option>
+            <option value="fr">Franzoesisch</option>
+            <option value="es">Spanisch</option>
+            <option value="it">Italienisch</option>
+            <option value="nl">Niederlaendisch</option>
+            <option value="pl">Polnisch</option>
+            <option value="tr">Tuerkisch</option>
+            <option value="ru">Russisch</option>
+          </select>
+        </div>
+        <div class="set-row">
+          <label>Standard-Stil</label>
+          <select id="set-style">
+            <option value="clean">Bereinigt</option>
+            <option value="formal">Formell</option>
+            <option value="casual">Locker</option>
+            <option value="raw">Roh (ohne Aufbereitung)</option>
+          </select>
+        </div>
+        <div class="set-row">
+          <label>Transkriptionsmodell</label>
+          <select id="set-stt">
+            <option value="gpt-4o-transcribe">gpt-4o-transcribe (Standard)</option>
+            <option value="gpt-4o-mini-transcribe">gpt-4o-mini-transcribe (guenstiger)</option>
+            <option value="whisper-1">whisper-1</option>
+          </select>
+        </div>
+        <div class="set-row">
+          <label>Aufbereitungsmodell</label>
+          <select id="set-llm">
+            <option value="claude-haiku-4-5">Claude Haiku 4.5 (Standard, guenstig)</option>
+            <option value="claude-sonnet-4-6">Claude Sonnet 4.6 (hoechste Qualitaet)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="set-group">
+        <h3>Persoenliches Woerterbuch</h3>
+        <div class="set-row" style="border-top:none; padding-bottom:6px;">
+          <label>Fachbegriffe und Namen<span class="sub">Verbessern Transkription und Aufbereitung, z.&nbsp;B. Firmennamen oder Fachvokabular</span></label>
+        </div>
+        <div class="dict-add">
+          <input type="text" id="dict-input" placeholder="Begriff hinzufuegen …">
+          <button class="btn small" id="dict-add-btn">Hinzufuegen</button>
+        </div>
+        <div class="dict-list" id="dict-list"></div>
+      </div>
+
+      <div class="set-group">
+        <h3>Datensicherung</h3>
+        <div class="set-row">
+          <label>Bibliothek exportieren<span class="sub">Backup-Datei mit allen Diktaten, Ordnern und dem Woerterbuch</span></label>
+          <button class="btn small" id="btn-export-all">Exportieren</button>
+        </div>
+        <div class="set-row">
+          <label>Bibliothek importieren<span class="sub">Backup-Datei von diesem oder einem anderen Geraet einspielen</span></label>
+          <button class="btn small" id="btn-import-all">Importieren</button>
+          <input type="file" id="import-file" accept="application/json" hidden>
+        </div>
+      </div>
+
+      <div class="set-group">
+        <h3>Info</h3>
+        <div class="set-row">
+          <label>Diktierstudio<span class="sub" id="app-version">Version 1.0 · Alle Daten bleiben auf diesem Geraet. Nur Audio (OpenAI) und Text (Anthropic) werden zur Verarbeitung an die jeweilige API gesendet.</span></label>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<div id="toast" role="status"></div>
+<div id="modal-root"></div>
+
+<script src="./app.js"></script>
+</body>
+</html>
